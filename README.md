@@ -13,7 +13,7 @@
 
 ## Installation
 
-Install Fabric Loader, then put `villagershops-0.1.0-alpha.3+mc26.4.1.jar` and the Fabric API JAR in the instance’s `mods` folder. Skip the `-sources.jar`.
+Install Fabric Loader, then put `villagershops-0.1.0-alpha.4+mc26.4.1.jar` and the Fabric API JAR in the instance’s `mods` folder. Skip the `-sources.jar`.
 
 - **Single-player** — Install both mods in your Minecraft instance. Enable commands to use the editor.
 - **Multiplayer** — Install both mods on the server for trade rules and on each client that needs trade search, shelf icons or the editor. The server controls ranks and library settings. Operators need the client mod to open `/villagershops`. Players can search trades without operator permissions.
@@ -46,7 +46,9 @@ All 13 workstations show trades from the server's trade pools. Drag a trade to a
 
 The lectern tab lists librarian trades. The enchanted-book tab beside it opens **Enchantment Ranks**. Moving an individual enchantment changes which books can fill a book slot. **Default Ranks** resets only individual enchantment ranks.
 
-The standard Minecraft 26.4.1 pools contain one possible book roll at each rank from Novice through Expert and none at Master. Villager Shops adds one Master roll by default, using the Expert random book definition without changing the Expert pool. To add another, drag **Enchanted Book Roll (Master)** from the top of the lectern catalogue into the **Master** chest and click **Save**. Repeat to add more chances. Drag a chest roll to another rank to move it, or onto **X** to remove it entirely. Minecraft still chooses from the pool up to its offer limit for that rank.
+The chest count shows how many **choices** Minecraft can draw from. In standard Minecraft 26.4.1 a librarian gets up to **two new offers per rank** from Novice through Expert and **three at Master**. Data packs can change those limits. Extra book rolls increase the chance of getting books within that limit. Bookshelves can provide additional offers separately.
+
+Minecraft includes one possible book roll at each rank through Expert. Villager Shops adds one at Master. Drag **Buy Enchanted Book** from the lectern catalogue into any rank and click **Save**. The destination chest sets the book rank. For example, adding a second roll to Novice gives the librarian two chances in the Novice pool, both for Novice books. Drag an existing roll between chests to move it or onto **X** to remove it. Changes apply to future rolls.
 
 Trade labels use the player's perspective. **Sell Compass** shows the compass you give for emeralds. A map purchase shows the map you receive. Hover to see the payment items, including any required compass. Searching for a payment item also finds these trades.
 

@@ -17,6 +17,15 @@ public final class LibrarianRules extends ProfessionRules {
 	private static final String MASTER = "minecraft:librarian/villagershops:librarian/5/random_enchanted_book";
 	private static final String EXPERT = "minecraft:librarian/minecraft:librarian/4/emerald_book_and_enchanted_book";
 	private static final Map<String, ExtraTrade> EXTRA = Map.of(MASTER, new ExtraTrade(EXPERT, 5));
+	private static final Set<String> STANDARD_ROLLS = Set.of(
+			"minecraft:librarian/minecraft:librarian/1/emerald_and_book_enchanted_book",
+			"minecraft:librarian/minecraft:librarian/2/emerald_and_book_enchanted_book",
+			"minecraft:librarian/minecraft:librarian/3/emerald_and_book_enchanted_book",
+			EXPERT, MASTER);
+
+	public static boolean standardBookRoll(String template) {
+		return STANDARD_ROLLS.contains(template);
+	}
 
 	@Override public Map<String, ExtraTrade> extraTrades() { return EXTRA; }
 

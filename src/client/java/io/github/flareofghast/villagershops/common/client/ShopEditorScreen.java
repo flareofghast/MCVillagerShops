@@ -245,7 +245,7 @@ public final class ShopEditorScreen extends Screen {
 			for (EditorTab tab : EditorTab.ALL) {
 				if (!tab.key.equalsIgnoreCase(profession)) continue;
 				int rank = entry.getValue().getAsInt();
-				catalogues.get(tab).add(CatalogueEntry.trade(id, tradeItems.getAsJsonObject(id), tab, rank, RANK_NAMES[rank - 1]));
+				catalogues.get(tab).add(CatalogueEntry.trade(id, tradeItems.getAsJsonObject(id), tab, rank));
 			}
 		}
 		for (var entries : catalogues.values()) {
@@ -279,7 +279,10 @@ public final class ShopEditorScreen extends Screen {
 	}
 
 	private void refreshLists() {
+		// Collapse only the catalogue. Chests still need every original ID and saved copy.
+		var standardRoll = books.stream().filter(CatalogueEntry::standardRoll).findFirst().orElse(null);
 		filteredBooks = books.stream()
+				.filter(book -> !book.standardRoll() || book == standardRoll)
 				.filter(book -> searchText.isBlank()
 						|| book.id().toLowerCase(Locale.ROOT).contains(searchText)
 						|| book.name().toLowerCase(Locale.ROOT).contains(searchText)
@@ -413,7 +416,12 @@ public final class ShopEditorScreen extends Screen {
 		if (draggedBook != null) {
 			int rank = rankAt(event.x(), event.y());
 			if (draggingFromCatalogue && draggedBook.repeatable()) {
-				if (rank > 0) tradeDraft().addCopy(draggedBook, rank);
+				if (rank > 0) {
+					var template = draggedBook.standardRoll() ? books.stream()
+							.filter(entry -> entry.standardRoll() && entry.defaultRank() == rank)
+							.findFirst().orElse(draggedBook) : draggedBook;
+					tradeDraft().addCopy(template, rank);
+				}
 			} else if (rank >= 0) {
 				setBookRank(draggedBook, rank);
 			} else if (isInsideCatalogue(event.x(), event.y())) {
@@ -523,7 +531,7 @@ public final class ShopEditorScreen extends Screen {
 			List<CatalogueEntry> assignedBooks = booksAtRank(rank);
 			String label = RANK_NAMES[rank - 1];
 			graphics.text(font, label, bounds.x + 5, bounds.y + 4, 0xFFFFFFFF);
-			String unit = job == EditorTab.ENCHANTMENTS ? " book" : " trade";
+			String unit = job == EditorTab.ENCHANTMENTS ? " book" : " choice";
 			String count = assignedBooks.size() + unit + (assignedBooks.size() == 1 ? "" : "s");
 			graphics.text(font, count, bounds.x + bounds.width - font.width(count) - 5, bounds.y + 4, 0xFFFFE0C0);
 
@@ -559,8 +567,7 @@ public final class ShopEditorScreen extends Screen {
 			lines = Screen.getTooltipFromItem(minecraft, createBookStack(book));
 		} else if (book.repeatable()) {
 			lines = List.of(Component.literal(book.name()), Component.literal(book.exchange()),
-					Component.literal("Drag from the list to add another chance."),
-					Component.literal("Drag from a chest to move it or drop on X to remove."));
+					Component.literal("The level it's assigned to sets the book's rank."));
 		} else {
 			lines = List.of(Component.literal(book.name()), Component.literal(book.exchange()),
 					Component.literal(book.id().substring(book.id().indexOf('/') + 1)),

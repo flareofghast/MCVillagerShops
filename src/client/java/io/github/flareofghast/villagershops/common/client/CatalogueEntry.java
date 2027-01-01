@@ -2,6 +2,7 @@ package io.github.flareofghast.villagershops.common.client;
 
 import com.google.gson.JsonObject;
 import io.github.flareofghast.villagershops.common.TradePools;
+import io.github.flareofghast.villagershops.professions.librarian.LibrarianRules;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -21,7 +22,11 @@ record CatalogueEntry(String id, String name, int level, ItemStack icon, String 
 		return new CatalogueEntry(key, name, level, icon, exchange, defaultRank);
 	}
 
-	static CatalogueEntry trade(String id, JsonObject items, EditorTab tab, int defaultRank, String rankName) {
+	boolean standardRoll() {
+		return level == 0 && LibrarianRules.standardBookRoll(TradePools.template(id));
+	}
+
+	static CatalogueEntry trade(String id, JsonObject items, EditorTab tab, int defaultRank) {
 		String path = id.substring(id.lastIndexOf('/') + 1);
 		if (items == null || !items.has("wants") || !items.has("gives")) {
 			return new CatalogueEntry(id, path.replace('_', ' '), 0, tab.icon, "", defaultRank);
@@ -42,8 +47,9 @@ record CatalogueEntry(String id, String name, int level, ItemStack icon, String 
 		String payment = input.getHoverName().getString();
 		if (!extra.isEmpty()) payment += " + " + extra.getHoverName().getString();
 		if (TradePools.repeatable(id) && output.is(Items.ENCHANTED_BOOK)) {
-			return new CatalogueEntry(id, "Enchanted Book Roll (" + rankName + ")", 0, icon,
-					payment + " → Enchanted Book (adds a permanent slot if rolled)", defaultRank);
+			String label = "Buy Enchanted Book";
+			if (!LibrarianRules.standardBookRoll(id)) label += " (" + path.replace('_', ' ') + ")";
+			return new CatalogueEntry(id, label, 0, icon, payment + " → Enchanted Book", defaultRank);
 		}
 		return new CatalogueEntry(id, (sell ? "Sell " : "Buy ") + name, 0, icon,
 				payment + " → " + (sell ? output.getHoverName().getString() : name), defaultRank);

@@ -35,7 +35,7 @@ final class EditorTab {
 			String label = Character.toUpperCase(path.charAt(0)) + path.substring(1);
 			boolean library = rules.id().equals("minecraft:librarian");
 			tabs.add(new EditorTab(path.toUpperCase(Locale.ROOT), label, rules.workstation(),
-					library ? "Drag a book roll here to add one" : "Drag into a rank",
+					library ? "Drag a roll to add a book chance" : "Drag into a rank",
 					library ? "X removes rolls or resets trades" : "Drop on X to restore default"));
 			if (library) tabs.add(ENCHANTMENTS);
 		}

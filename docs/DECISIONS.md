@@ -2,6 +2,10 @@
 
 These are the current decisions for the 0.1 alpha line. When a decision changes, add a dated entry identifying the previous decision, the reason, compatibility impact and verification. Preserve history when superseding an entry.
 
+## 2027-01-01 · Book roll choices
+
+Present the five standard librarian templates as one catalogue entry because the destination rank determines the book. Keep original IDs and copies in the chests and prefer the destination template when adding a roll. Custom templates stay separate. Counts show choices in the pool. Minecraft 26.4.1 librarian trade sets specify 2, 2, 2, 2 and 3 new offers respectively. The editor leaves these limits under server data control. No migration or change to learned offers is required. Alpha 4 passed all 42 tests and both archive checks.
+
 ## 2027-01-01 · Validate release archives
 
 Alpha 2 contained an orphaned EnchantmentsEditorScreen$UiBounds class after the editor rename. JDK 25 rejected it with `jar --validate`. CurseForge reported an archive verification failure without identifying the cause. Run the JDK check as part of verifyModJar. Alpha 3 removes the stale output without changing gameplay or saved data. Standard and isolated builds passed all 42 tests and both packaging checks. Use the standard build for distribution because its manifest includes Loom's client-only entry list.
