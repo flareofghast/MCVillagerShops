@@ -1,0 +1,18 @@
+{
+	"required": true,
+	"package": "io.github.flareofghast.villagershops.common.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": ["MerchantScreenMixin", "TradeOfferButtonMixin"],
+	"mixins": [
+		"ServerLevelMixin",
+		"MerchantContainerAccessor",
+		"TradePoolMixin",
+		"VillagerTradeMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

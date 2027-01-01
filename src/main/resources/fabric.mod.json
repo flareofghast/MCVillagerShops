@@ -1,0 +1,27 @@
+{
+	"schemaVersion": 1,
+	"id": "villagershops",
+	"version": "${version}",
+	"name": "Villager Shops",
+	"description": "RPG-inspired villager trades with configurable librarian enchantment ranks.",
+	"license": "GPL-3.0-only",
+	"icon": "assets/villagershops/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"io.github.flareofghast.villagershops.common.VillagerShopsMod"
+		],
+		"client": [
+			"io.github.flareofghast.villagershops.common.client.VillagerShopsClient"
+		]
+	},
+	"mixins": [
+		"villagershops.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~${minecraft_version}",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

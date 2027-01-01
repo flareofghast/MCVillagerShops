@@ -1,0 +1,122 @@
+plugins {
+	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'maven-publish'
+}
+
+version = "${project.mod_version}+mc${project.minecraft_version}".toString()
+
+loom {
+	splitEnvironmentSourceSets()
+
+	mods {
+		"villagershops" {
+			sourceSet sourceSets.main
+			sourceSet sourceSets.client
+		}
+	}
+}
+
+dependencies {
+	// To change the versions see the gradle.properties file
+	minecraft "com.mojang:minecraft:${project.minecraft_version}"
+	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+
+	// Fabric API provides the required command, networking and lifecycle hooks.
+	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+	testImplementation platform('org.junit:junit-bom:5.13.4')
+	testImplementation 'org.junit.jupiter:junit-jupiter'
+	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+	useJUnitPlatform()
+}
+
+processResources {
+	def version = project.version
+	def minecraftVersion = project.minecraft_version
+	inputs.property "version", version
+	inputs.property "minecraft_version", minecraftVersion
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version, "minecraft_version": minecraftVersion
+	}
+
+	from("villager-shops-icon.png") {
+		into "assets/villagershops"
+		rename { "icon.png" }
+	}
+}
+
+tasks.withType(JavaCompile).configureEach {
+	it.options.release = 25
+}
+
+java {
+	withSourcesJar()
+
+	sourceCompatibility = JavaVersion.VERSION_25
+	targetCompatibility = JavaVersion.VERSION_25
+}
+
+jar {
+	def projectName = project.name
+	inputs.property "projectName", projectName
+
+	from("LICENSE") {
+		rename { "${it}_$projectName"}
+	}
+}
+
+// Java compilation cannot check the class names stored in Fabric's JSON resources.
+def verifyModJar = tasks.register('verifyModJar') {
+	group = 'verification'
+	description = 'Verify the packaged Fabric entrypoints, mixins, icon and version.'
+	def archive = tasks.named('jar', Jar).flatMap { it.archiveFile }
+	def expectedVersion = project.version.toString()
+	inputs.file(archive)
+	inputs.property('expectedVersion', expectedVersion)
+	doLast {
+		new java.util.zip.ZipFile(archive.get().asFile).withCloseable { zip ->
+			def requireEntry = { String path ->
+				def entry = zip.getEntry(path)
+				if (entry == null) throw new GradleException("Missing JAR entry: $path")
+				entry
+			}
+			def readJson = { String path ->
+				zip.getInputStream(requireEntry(path)).withCloseable { stream ->
+					new groovy.json.JsonSlurper().parse(stream)
+				}
+			}
+			def requireClass = { String name -> requireEntry(name.replace('.', '/') + '.class') }
+			def mod = readJson('fabric.mod.json')
+			if (mod.version != expectedVersion) throw new GradleException("Incorrect Fabric version: ${mod.version}")
+			requireEntry(mod.icon)
+			['main', 'client'].each { side ->
+				if (!mod.entrypoints[side]) throw new GradleException("Missing $side entrypoint")
+				mod.entrypoints[side].each { requireClass(it) }
+			}
+			if (!mod.mixins) throw new GradleException('Missing mixin configuration')
+			mod.mixins.each { path ->
+				def config = readJson(path)
+				['mixins', 'client', 'server'].each { groupName ->
+					config[groupName]?.each { name -> requireClass(config.package + '.' + name) }
+				}
+			}
+		}
+	}
+}
+
+tasks.named('check') {
+	dependsOn verifyModJar
+}
+
+publishing {
+	publications {
+		create("mavenJava", MavenPublication) {
+			from components.java
+		}
+	}
+
+}
