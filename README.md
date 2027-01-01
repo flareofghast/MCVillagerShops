@@ -13,7 +13,7 @@
 
 ## Installation
 
-Install Fabric Loader, then put `villagershops-0.1.0-alpha.2+mc26.4.1.jar` and the Fabric API JAR in the instance’s `mods` folder. Skip the `-sources.jar`.
+Install Fabric Loader, then put `villagershops-0.1.0-alpha.3+mc26.4.1.jar` and the Fabric API JAR in the instance’s `mods` folder. Skip the `-sources.jar`.
 
 - **Single-player** — Install both mods in your Minecraft instance. Enable commands to use the editor.
 - **Multiplayer** — Install both mods on the server for trade rules and on each client that needs trade search, shelf icons or the editor. The server controls ranks and library settings. Operators need the client mod to open `/villagershops`. Players can search trades without operator permissions.

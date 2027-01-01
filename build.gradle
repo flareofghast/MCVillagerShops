@@ -69,8 +69,19 @@ jar {
 	}
 }
 
+// Incremental builds can leave orphaned nested classes behind after a rename.
+def validateModArchive = tasks.register('validateModArchive', Exec) {
+	group = 'verification'
+	def archive = tasks.named('jar', Jar).flatMap { it.archiveFile }
+	inputs.file(archive)
+	def bin = new File(System.getProperty('java.home'), 'bin')
+	executable new File(bin, new File(bin, 'jar.exe').exists() ? 'jar.exe' : 'jar')
+	args '--validate', '--file', archive.get().asFile.absolutePath
+}
+
 // Java compilation cannot check the class names stored in Fabric's JSON resources.
 def verifyModJar = tasks.register('verifyModJar') {
+	dependsOn validateModArchive
 	group = 'verification'
 	description = 'Verify the packaged Fabric entrypoints, mixins, icon and version.'
 	def archive = tasks.named('jar', Jar).flatMap { it.archiveFile }

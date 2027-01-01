@@ -2,6 +2,10 @@
 
 These are the current decisions for the 0.1 alpha line. When a decision changes, add a dated entry identifying the previous decision, the reason, compatibility impact and verification. Preserve history when superseding an entry.
 
+## 2027-01-01 · Validate release archives
+
+Alpha 2 contained an orphaned EnchantmentsEditorScreen$UiBounds class after the editor rename. JDK 25 rejected it with `jar --validate`. CurseForge reported an archive verification failure without identifying the cause. Run the JDK check as part of verifyModJar. Alpha 3 removes the stale output without changing gameplay or saved data. Standard and isolated builds passed all 42 tests and both packaging checks. Use the standard build for distribution because its manifest includes Loom's client-only entry list.
+
 ## 2027-01-01 · Mod licensing
 
 Use GPL-3.0-only for Villager Shops and its original artwork so distributed modifications stay open. Check the Fabric license identifier and bundled license text in the built JAR.
