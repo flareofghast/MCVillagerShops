@@ -10,6 +10,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MerchantContainer;
 import net.minecraft.world.inventory.MerchantMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.trading.MerchantOffer;
 import net.minecraft.world.item.trading.MerchantOffers;
 
 import java.util.function.Consumer;
@@ -17,11 +18,16 @@ import java.util.List;
 
 /** Binds a villager to its current profession and keeps an open menu in sync. */
 public final class ShopSession {
+	public interface Access {
+		ShopSession villagershops$current();
+	}
+
 	private final Villager villager;
 	private final VillagerProfession profession;
 	private final VillagerShop shop;
 	private int beforePromotion;
 	private long revision;
+	private boolean refreshRequested;
 
 	public ShopSession(Villager villager) {
 		this.villager = villager;
@@ -36,7 +42,13 @@ public final class ShopSession {
 
 	public VillagerShop shop() { return shop; }
 
+	public void requestRefresh() {
+		// Use the normal menu reconciliation path for a trade added while trading.
+		refreshRequested = true;
+	}
+
 	public void open(ServerLevel level, MerchantOffers offers) {
+		refreshRequested = false;
 		revision = ((ShopChanges) level).villagershops$shopRevision();
 		shop.open(villager, level, offers);
 	}
@@ -46,7 +58,12 @@ public final class ShopSession {
 	}
 
 	public void afterUpdate(ServerLevel level) {
+		var player = villager.getTradingPlayer();
+		var menu = player != null && player.containerMenu instanceof MerchantMenu merchant ? merchant : null;
+		var before = menu == null || shop == VillagerShop.STANDARD ? null : List.copyOf(villager.getOffers());
 		shop.offersAdded(villager, level, beforePromotion);
+		// Promotions can insert natural trades ahead of the selected shelf offer.
+		if (before != null) restoreSelection(player, menu, before, villager.getOffers());
 	}
 
 	public void tick(Consumer<Player> updatePrices) {
@@ -55,7 +72,8 @@ public final class ShopSession {
 				|| !(villager.level() instanceof ServerLevel level)) return;
 		// Periodic checks also catch chunk loads and inventory changes without a block update.
 		long next = ((ShopChanges) level).villagershops$shopRevision();
-		if (revision != next || villager.tickCount % 20 == 0) {
+		if (refreshRequested || revision != next || villager.tickCount % 20 == 0) {
+			refreshRequested = false;
 			revision = next;
 			refreshMenu(level, player, menu, updatePrices);
 		}
@@ -67,6 +85,18 @@ public final class ShopSession {
 		var before = List.copyOf(offers);
 		if (!shop.refresh(villager, level, offers) && before.equals(offers)) return;
 
+		restoreSelection(player, menu, before, offers);
+		if (offers.isEmpty()) {
+			player.sendMerchantOffers(menu.containerId, offers, villager.getVillagerData().level(),
+					villager.getVillagerXp(), villager.showProgressBar(), villager.canRestock());
+		} else {
+			updatePrices.accept(player);
+		}
+		menu.broadcastChanges();
+	}
+
+	private static void restoreSelection(Player player, MerchantMenu menu, List<MerchantOffer> before,
+			MerchantOffers offers) {
 		var inputs = (MerchantContainer) menu.getSlot(0).container;
 		int hint = ((MerchantContainerAccessor) inputs).villagershops$selectionHint();
 		var selected = inputs.getActiveOffer();
@@ -86,12 +116,5 @@ public final class ShopSession {
 			}
 		}
 		menu.setSelectionHint(Math.max(0, index));
-		if (offers.isEmpty()) {
-			player.sendMerchantOffers(menu.containerId, offers, villager.getVillagerData().level(),
-					villager.getVillagerXp(), villager.showProgressBar(), villager.canRestock());
-		} else {
-			updatePrices.accept(player);
-		}
-		menu.broadcastChanges();
 	}
 }

@@ -1,5 +1,6 @@
 package io.github.flareofghast.villagershops.common;
 
+import io.github.flareofghast.villagershops.professions.librarian.ShelfLocks;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.resources.Identifier;
@@ -13,6 +14,7 @@ public class VillagerShopsMod implements ModInitializer {
 
 	@Override
 	public void onInitialize() {
+		ShelfLocks.register();
 		VillagerShopCommands.registerNetworking();
 		VillagerShopCommands.registerCommands();
 		ServerLifecycleEvents.SERVER_STARTED.register(ShopConfig::onServerStarted);

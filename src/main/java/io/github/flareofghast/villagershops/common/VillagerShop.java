@@ -14,6 +14,7 @@ public interface VillagerShop {
 
 	default void open(Villager villager, ServerLevel level, MerchantOffers offers) {}
 	default void offersAdded(Villager villager, ServerLevel level, int start) {}
+	default void traded(Villager villager, ServerLevel level) {}
 	default void applyPrices() {}
 	default void save(ValueOutput output) {}
 	default void load(ValueInput input) {}

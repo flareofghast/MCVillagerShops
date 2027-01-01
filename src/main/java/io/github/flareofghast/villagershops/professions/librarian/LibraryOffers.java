@@ -29,11 +29,14 @@ import net.minecraft.world.level.storage.ValueOutput;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
+import java.util.concurrent.ThreadLocalRandom;
 
 public final class LibraryOffers {
 	private MerchantOffers hidden = new MerchantOffers();
@@ -41,6 +44,16 @@ public final class LibraryOffers {
 	// Parallel to the original book offers. Zero preserves pre-upgrade rolls of unknown rank.
 	private final List<Integer> rollRanks = new ArrayList<>();
 	private final List<String> learned = new ArrayList<>();
+	// Explicit additions never consume an earned roll or change its remembered order.
+	private final Set<String> addedBooks = new HashSet<>();
+	private final Set<String> personalBooks = new HashSet<>();
+	private final List<Long> pendingShelves = new ArrayList<>();
+	private long shelfSeed = ThreadLocalRandom.current().nextLong();
+
+	void lockShelves(ServerLevel world) {
+		ShelfLocks.lock(world, pendingShelves, shelfSeed);
+		pendingShelves.clear();
+	}
 	private Map<MerchantOffer, Integer> duplicateDiscounts = Map.of();
 	private int minimumCost = 1;
 	private boolean active;
@@ -49,6 +62,10 @@ public final class LibraryOffers {
 	private byte[] icons = new byte[0];
 
 	public byte[] icons() { return icons; }
+
+	boolean addBook(String id) {
+		return !personalBooks.contains(id) && addedBooks.add(id);
+	}
 
 	// Keep exact component equality for stock and duplicate detection, including named books.
 	private record Book(ItemStack stack) {
@@ -61,6 +78,8 @@ public final class LibraryOffers {
 	private record Candidate(Book book, String id, int cost, long priority, int requiredRank) {}
 
 	public void save(ValueOutput output) {
+		if (!addedBooks.isEmpty()) output.store("villagershops_added_books", Codec.STRING.listOf(), List.copyOf(addedBooks));
+		output.putLong("villagershops_shelf_seed", shelfSeed);
 		if (migrated) output.putBoolean("villagershops_ordered", true);
 		if (active) output.putBoolean("villagershops_active", true);
 		if (!learned.isEmpty()) output.store("villagershops_learned", Codec.STRING.listOf(), learned);
@@ -70,6 +89,11 @@ public final class LibraryOffers {
 	}
 
 	public void load(ValueInput input) {
+		personalBooks.clear();
+		addedBooks.clear();
+		addedBooks.addAll(input.read("villagershops_added_books", Codec.STRING.listOf()).orElse(List.of()));
+		shelfSeed = input.getLongOr("villagershops_shelf_seed", shelfSeed);
+		pendingShelves.clear();
 		migrated = input.getBooleanOr("villagershops_ordered", false);
 		active = input.getBooleanOr("villagershops_active", false);
 		learned.clear();
@@ -119,6 +143,7 @@ public final class LibraryOffers {
 
 	/** Returns true when discounts changed, even if all offer rows were reused. */
 	public boolean refresh(Villager villager, ServerLevel world, MerchantOffers offers) {
+		pendingShelves.clear();
 		var config = ShopConfig.active(world.getServer());
 		if (!active && config.entries().isEmpty()) return false;
 
@@ -149,17 +174,11 @@ public final class LibraryOffers {
 			offers.addAll(vanilla);
 			vanilla.clear();
 		} else {
-			var desired = select(villager, world, config, stock, visible);
-			// Keep surviving rows in place, including ordinary trades appended by promotions.
-			var rows = offers.listIterator();
-			while (rows.hasNext()) {
-				var current = rows.next();
-				if (!current.getResult().is(Items.ENCHANTED_BOOK)) continue;
-				var replacement = desired.remove(new Book(current.getResult()));
-				if (replacement == null) rows.remove();
-				else if (replacement != current) rows.set(replacement);
-			}
-			offers.addAll(desired.values());
+			var books = select(villager, world, config, stock, visible);
+			// Vanilla appends promotions after existing shelf rows. Keep its relative
+			// order and reuse the actual offers, including their stock and demand.
+			offers.removeIf(offer -> offer.getResult().is(Items.ENCHANTED_BOOK));
+			offers.addAll(books);
 		}
 		for (var old : stock.values()) {
 			if (old.getUses() > 0 || old.getDemand() != 0) hidden.add(old);
@@ -170,7 +189,7 @@ public final class LibraryOffers {
 		return minimumChanged || !previousDiscounts.equals(duplicateDiscounts);
 	}
 
-	private Map<Book, MerchantOffer> select(Villager villager, ServerLevel world, ShopConfig.Assignments config,
+	private List<MerchantOffer> select(Villager villager, ServerLevel world, ShopConfig.Assignments config,
 			Map<Book, MerchantOffer> stock, List<Book> visible) {
 		var settings = config.library();
 		int rank = villager.getVillagerData().level();
@@ -182,7 +201,6 @@ public final class LibraryOffers {
 			// Only exact books in chiseled shelves may bypass vanilla trade eligibility.
 			if (enchantment.isEmpty() || !enchantment.get().is(EnchantmentTags.TRADEABLE)) continue;
 			for (var level : entry.getValue().entrySet()) {
-				if (level.getValue() > rank) continue;
 				var stored = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
 				stored.set(enchantment.get(), level.getKey());
 				var stack = new ItemStack(Items.ENCHANTED_BOOK);
@@ -190,18 +208,30 @@ public final class LibraryOffers {
 				pool.add(candidate(new Book(stack), config, seed));
 			}
 		}
-		pool.sort(Comparator.comparingLong(Candidate::priority).thenComparing(Candidate::id));
-
 		Map<Book, Integer> copies = new LinkedHashMap<>();
-		int shelves = villager.getBrain().getMemory(MemoryModuleType.JOB_SITE)
+		var shelves = new ArrayList<ShelfCatalogue.Shelf>();
+		villager.getBrain().getMemory(MemoryModuleType.JOB_SITE)
 				.filter(site -> site.dimension().equals(world.dimension()) && world.isLoaded(site.pos())
 						&& world.getBlockState(site.pos()).is(Blocks.LECTERN))
-				.map(site -> scan(world, site.pos(), settings.radius(), copies)).orElse(0);
-		var random = new Random(seed);
-		int regularSlots = 0;
-		for (int i = 0; i < shelves && regularSlots < pool.size(); i++) {
-			regularSlots += random.nextInt(settings.minPerShelf(), settings.maxPerShelf() + 1);
+				.ifPresent(site -> scan(world, site.pos(), settings.radius(), copies, shelves, pool.size()));
+		var rolls = ShelfCatalogue.resolve(shelves, shelfSeed, rank > 1 || villager.getVillagerXp() > 0);
+		if (rolls.seedToLock() != null) {
+			ShelfLocks.lock(world, pendingShelves, rolls.seedToLock());
+			pendingShelves.clear();
 		}
+		if (!shelves.isEmpty()) pool.sort(Comparator.comparing(Candidate::id));
+		Map<Book, Candidate> shelfBooks = new LinkedHashMap<>();
+		for (var book : copies.keySet()) {
+			var curated = candidate(book, config, seed);
+			if (curated != null) shelfBooks.put(book, curated);
+		}
+		for (var title : ShelfCatalogue.draw(rolls.seeds(), pool,
+				settings.minPerShelf(), settings.maxPerShelf(),
+				candidate -> copies.containsKey(candidate.book()))) {
+			shelfBooks.put(title.book(), title);
+		}
+		pool.removeIf(candidate -> candidate.requiredRank() > rank);
+		pool.sort(Comparator.comparingLong(Candidate::priority).thenComparing(Candidate::id));
 
 		// Remember the order even when some slots are temporarily unavailable.
 		// Capacity still controls how many of these books the librarian can offer.
@@ -214,19 +244,32 @@ public final class LibraryOffers {
 			}
 		}
 		migrated = true;
+		boolean freshNovice = rank == 1 && order.isEmpty() && !rollRanks.isEmpty();
 		pool.sort(Comparator.comparingInt(candidate -> order.getOrDefault(candidate.id(), Integer.MAX_VALUE)));
 		// Reserve a distinct book of the earned rank per roll. An empty tier cannot
 		// spend its slot on a lower tier. Shelves can still draw from the entire pool.
-		var known = EarnedSlots.select(rollRanks, pool, Candidate::requiredRank, Candidate::book);
+		List<Candidate> draw = pool;
+		if (freshNovice) {
+			draw = EarnedSlots.noviceDraw(pool, ThreadLocalRandom.current());
+		}
+		var known = EarnedSlots.select(rollRanks, draw, Candidate::requiredRank, Candidate::book);
 		pool.sort(Comparator.comparing(candidate -> !known.contains(candidate.book())));
-		int capacity = known.size() + regularSlots;
-
-		// Curated copies occupy one extra slot. Backfill any overlap from the random pool.
+		// Filter only this reader's rows after the shared draw. Never refill a match.
+		personalBooks.clear();
 		Map<Book, Candidate> selected = new LinkedHashMap<>();
-		Map<Book, MerchantOffer> previews = new LinkedHashMap<>();
-		for (var book : copies.keySet()) {
-			var candidate = candidate(book, config, seed);
-			if (candidate == null) continue;
+		int remembered = Math.max(order.size(), known.size());
+		learned.clear();
+		for (var candidate : pool) {
+			if (learned.size() < remembered) learned.add(candidate.id());
+			if (known.contains(candidate.book()) || addedBooks.contains(candidate.id())) {
+				personalBooks.add(candidate.id());
+				selected.put(candidate.book(), candidate);
+				shelfBooks.remove(candidate.book());
+			}
+		}
+		Map<Book, MerchantOffer> desired = new LinkedHashMap<>();
+		for (var candidate : shelfBooks.values()) {
+			var book = candidate.book();
 			if (candidate.requiredRank() <= rank) {
 				selected.put(book, candidate);
 				continue;
@@ -242,20 +285,14 @@ public final class LibraryOffers {
 			int cost = Math.max(settings.minimumCost(), candidate.cost());
 			var previous = stock.get(key);
 			if (previous != null && previous.getMaxUses() == 0 && previous.getBaseCostA().getCount() == cost) {
-				previews.put(key, stock.remove(key));
+				desired.put(book, stock.remove(key));
 			} else {
 				// Zero maximum uses keeps the vanilla crossed arrow even after restocking.
-				previews.put(key, new MerchantOffer(new ItemCost(Items.EMERALD, cost),
+				desired.put(book, new MerchantOffer(new ItemCost(Items.EMERALD, cost),
 						Optional.of(new ItemCost(Items.BOOK)), display, 0, 0, 0, 0.0F, 0));
 			}
+			sources.put(desired.get(book), copies.containsKey(book) ? ShelfSources.CHISELED : ShelfSources.BOOKSHELF);
 		}
-		int remembered = Math.max(order.size(), capacity);
-		learned.clear();
-		for (var candidate : pool) {
-			if (capacity > 0 || learned.size() < remembered) learned.add(candidate.id());
-			if (capacity > 0 && selected.putIfAbsent(candidate.book(), candidate) == null) capacity--;
-		}
-		Map<Book, MerchantOffer> desired = new LinkedHashMap<>();
 		for (var candidate : selected.values()) {
 			var book = candidate.book();
 			var previous = stock.remove(book);
@@ -277,19 +314,12 @@ public final class LibraryOffers {
 			}
 			// Books without duplicates still need the floor after reputation discounts.
 			duplicateDiscounts.put(offer, discount);
-			if (!known.contains(book)) {
-				// A curated copy of a known book can also free a slot for a new title.
-				if (copies.containsKey(book) || regularSlots == 0) sources.put(offer, ShelfSources.CHISELED);
-				else {
-					sources.put(offer, ShelfSources.BOOKSHELF);
-					regularSlots--;
-				}
+			if (shelfBooks.containsKey(book)) {
+				sources.put(offer, copies.containsKey(book) ? ShelfSources.CHISELED : ShelfSources.BOOKSHELF);
 			}
 			desired.put(book, offer);
 		}
-		previews.values().forEach(offer -> sources.put(offer, ShelfSources.CHISELED));
-		previews.forEach(desired::putIfAbsent);
-		return desired;
+		return ShelfCatalogue.orderedOffers(desired, shelfBooks.keySet());
 	}
 
 	private static Candidate candidate(Book book, ShopConfig.Assignments config, long seed) {
@@ -323,13 +353,14 @@ public final class LibraryOffers {
 	}
 
 	// Skip unloaded chunks and sections whose palette cannot contain either shelf type.
-	private static int scan(ServerLevel world, BlockPos center, int radius, Map<Book, Integer> copies) {
-		int count = 0;
+	private void scan(ServerLevel world, BlockPos center, int radius, Map<Book, Integer> copies,
+			List<ShelfCatalogue.Shelf> shelves, int maxShelves) {
 		int x = center.getX(), y = center.getY(), z = center.getZ();
 		for (int cx = (x - radius) >> 4; cx <= (x + radius) >> 4; cx++) {
 			for (int cz = (z - radius) >> 4; cz <= (z + radius) >> 4; cz++) {
 				var chunk = world.getChunkSource().getChunkNow(cx, cz);
 				if (chunk == null) continue;
+				var locked = ShelfLocks.in(chunk);
 				int first = Math.max(0, chunk.getSectionIndex(y - radius));
 				int last = Math.min(chunk.getSectionsCount() - 1, chunk.getSectionIndex(y + radius));
 				for (int index = first; index <= last; index++) {
@@ -340,8 +371,12 @@ public final class LibraryOffers {
 							(cx << 4) + 15, bottom + 15, (cz << 4) + 15)) {
 						if (pos.distSqr(center) > radius * radius) continue;
 						var state = section.getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
-						if (state.is(Blocks.BOOKSHELF)) count++;
-						else if (state.is(Blocks.CHISELED_BOOKSHELF)
+						if (state.is(Blocks.BOOKSHELF) && shelves.size() < maxShelves) {
+							long packed = pos.asLong();
+							Long saved = locked.get(Long.toString(packed));
+							if (saved == null) pendingShelves.add(packed);
+							shelves.add(new ShelfCatalogue.Shelf(packed, saved));
+						} else if (state.is(Blocks.CHISELED_BOOKSHELF)
 								&& chunk.getBlockEntity(pos) instanceof ChiseledBookShelfBlockEntity shelf) {
 							for (var stack : shelf.getItems()) {
 								if (stack.is(Items.ENCHANTED_BOOK)) copies.merge(new Book(stack.copyWithCount(1)), 1, Integer::sum);
@@ -351,6 +386,5 @@ public final class LibraryOffers {
 				}
 			}
 		}
-		return count;
 	}
 }

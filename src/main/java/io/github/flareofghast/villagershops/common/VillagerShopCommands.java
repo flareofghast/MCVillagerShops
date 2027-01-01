@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import io.github.flareofghast.villagershops.common.network.EditorPayload;
 import io.github.flareofghast.villagershops.common.network.EditorRequest;
+import io.github.flareofghast.villagershops.professions.librarian.AddVillagerTrade;
 import io.github.flareofghast.villagershops.professions.librarian.network.ShelfSources;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
@@ -53,6 +54,7 @@ public final class VillagerShopCommands {
 				dispatcher.register(Commands.literal("villagershops")
 						.requires(new PermissionProviderCheck<>(new PermissionCheck.Require(Permissions.COMMANDS_ADMIN)))
 						.executes(context -> openEditor(context.getSource().getPlayerOrException()))
+						.then(AddVillagerTrade.command())
 						.then(Commands.literal("validate").executes(context -> checkFiles(context.getSource(), false)))
 						.then(Commands.literal("reload").executes(context -> checkFiles(context.getSource(), true)))
 				)

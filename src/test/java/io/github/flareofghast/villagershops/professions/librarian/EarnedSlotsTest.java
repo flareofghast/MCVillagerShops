@@ -33,6 +33,21 @@ class EarnedSlotsTest {
 	}
 
 	@Test
+	void noviceRerollsCanLearnShelfTitlesWithoutChangingShelfOrder() {
+		var pool = List.of(new Book("shelf", 1), new Book("a", 1), new Book("b", 1));
+		var seen = new java.util.HashSet<String>();
+		var random = new java.util.Random(42);
+		for (int i = 0; i < 20; i++) {
+			var draw = EarnedSlots.noviceDraw(pool, random);
+			seen.addAll(EarnedSlots.select(List.of(1), draw, Book::rank, Book::name));
+			assertEquals("shelf", pool.getFirst().name());
+			assertEquals(Set.of("a", "b", "shelf"),
+					EarnedSlots.select(List.of(1, 1, 1), draw, Book::rank, Book::name));
+		}
+		assertEquals(Set.of("a", "b", "shelf"), seen);
+	}
+
+	@Test
 	void noRollsMeansNoGuaranteedBook() {
 		assertEquals(Set.of(), select(List.of(), new Book("one", 1)));
 	}

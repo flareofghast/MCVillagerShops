@@ -17,11 +17,10 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 
 @Mixin(Villager.class)
-public abstract class VillagerTradeMixin {
+public abstract class VillagerTradeMixin implements ShopSession.Access {
 	@Unique private ShopSession villagershops$session;
 
-	@Unique
-	private ShopSession villagershops$current() {
+	@Override public ShopSession villagershops$current() {
 		if (villagershops$session == null || !villagershops$session.current()) {
 			villagershops$session = new ShopSession((Villager) (Object) this);
 		}
@@ -29,6 +28,18 @@ public abstract class VillagerTradeMixin {
 	}
 
 	@Shadow private void updateSpecialPrices(Player player) { throw new AssertionError(); }
+
+	@Inject(method = "rewardTradeXp", at = @At("TAIL"))
+	private void villagershops$traded(CallbackInfo ci) {
+		var villager = (Villager) (Object) this;
+		if (villager.level() instanceof ServerLevel level) villagershops$current().shop().traded(villager, level);
+	}
+
+	// Vanilla clears offers on profession changes, even if both changes happen in one tick.
+	@Inject(method = "setVillagerData", at = @At("TAIL"))
+	private void villagershops$professionChanged(CallbackInfo ci) {
+		if (villagershops$session != null && !villagershops$session.current()) villagershops$session = null;
+	}
 
 	// Apply the floor after vanilla's player discounts and before sending the offer list.
 	@Inject(method = "updateSpecialPrices", at = @At(value = "INVOKE",

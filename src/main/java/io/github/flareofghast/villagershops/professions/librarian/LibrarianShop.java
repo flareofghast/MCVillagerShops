@@ -16,6 +16,14 @@ final class LibrarianShop implements VillagerShop {
 	private final LibraryOffers library = new LibraryOffers();
 	private byte[] sentIcons;
 
+	boolean addBook(String id) {
+		return library.addBook(id);
+	}
+
+	@Override public void traded(Villager villager, ServerLevel level) {
+		if (villager.getVillagerXp() > 0) library.lockShelves(level);
+	}
+
 	@Override public void open(Villager villager, ServerLevel level, MerchantOffers offers) {
 		library.refresh(villager, level, offers);
 		sentIcons = null;

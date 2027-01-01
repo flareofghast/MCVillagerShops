@@ -2,6 +2,32 @@
 
 These are the current decisions for the 0.1 alpha line. When a decision changes, add a dated entry identifying the previous decision, the reason, compatibility impact and verification. Preserve history when superseding an entry.
 
+## 2027-01-01 · Alpha 5 release verification
+
+Alpha 5 targets Minecraft 26.4.1, Fabric Loader 0.20.1, Fabric API 0.170.1+26.4.1 and Java 25. A full offline rebuild passed 49 tests with none skipped and both packaging checks. Verified the version, GPL license and client-only manifest entries. In an isolated dedicated development server, configuration validation passed and an administrator function added Power IV to an Expert librarian and confirmed the saved field. The integrated checks below used a separate development world. No multiplayer client joined the dedicated server.
+
+## 2027-01-01 · Operator-added librarian books
+
+Register addVillagerTrade under the existing admin-only villagershops command. Use the Minecraft 26.4.1 serializable IntegerArgument used by enchant. Store explicit enchantment and level IDs separately in the optional villagershops_added_books list. A missing list means no additions. This keeps random rolls and learned order intact. Apply normal eligibility and pricing on refresh, promote matching shelf offers to personal rows and reconcile open menus on the next tick. No payload changes. An isolated integrated server verified Power IV, denied permissions, level and rank checks, duplicate rejection, entity save/load and promotion of a used chiseled offer to a personal trade.
+
+## 2027-01-01 · Natural books take precedence
+
+Supersede the previous overlap rule. Draw earned books independently of both shelf types. Once the shared catalogue is complete, omit exact personal matches for this reader only. Preserve the natural row, stock and demand without substituting another title. Existing chiseled duplicate price discounts still apply. Old replacement rows can disappear on refresh. Saved learned order, shelf locks and network formats are unchanged. An isolated integrated-server check covered both acquisition orders, retained uses, another reader and removal of the chiseled copy.
+
+## 2027-01-01 · Natural trades before shelf titles
+
+Keeping surviving rows in place left promoted trades below shelf offers. Group ordinary trades and personal books before the shared catalogue. Use the original book as the ordering key for both previews and unlocked trades so rank and offer history cannot split the shelf order. Reuse offer objects and remap the selection on promotion. No save or network format changes. An isolated integrated-server check compared ordered titles through three shelf placements, four promotions and a reversed offer list.
+
+## 2027-01-01 · Expanding a locked library
+
+Previously an untraded reader could give a new shelf a provisional roll until a traded librarian opened. Resolve the whole scan first. New shelves inherit the first locked seed in absolute scan order, regardless of who opens first. Preserve each existing lock and the chunk format. An isolated integrated-server test reproduced the second-shelf mismatch before the fix. Both opening orders and a new reader matched after the fix, with one, two and four titles as shelves were added.
+
+## 2027-01-01 · Shared shelf titles and Novice rolls
+
+This supersedes per-librarian ordinary shelf selection and the unlocked-ranks-only shelf pool. Give each job a provisional draw (villagershops_shelf_seed). On the first XP trade, or when an already locked shop sees new shelves, store the first seed per block position in the owning chunk (villagershops:shelf_seeds). Locks survive the original librarian leaving. Only loaded shelves in lectern range participate. This avoids tracking unloaded villagers. Draw from all assigned tradeable ranks and reuse locked previews. Existing shelf titles may change once. Preserve learned order, per-villager prices and stock, existing save keys and payloads. Minecraft 26.4.1 clears offers on profession change. Discard the session then and randomize the first earned Novice draw separately.
+
+An isolated 26.4.1 integrated server produced eight different provisional selections. After a trade, 32 Novice and Master readers at two lecterns saw the same 13 titles. A restart retained the locks. All 46 tests and both archive checks passed.
+
 ## 2027-01-01 · Book roll choices
 
 Present the five standard librarian templates as one catalogue entry because the destination rank determines the book. Keep original IDs and copies in the chests and prefer the destination template when adding a roll. Custom templates stay separate. Counts show choices in the pool. Minecraft 26.4.1 librarian trade sets specify 2, 2, 2, 2 and 3 new offers respectively. The editor leaves these limits under server data control. No migration or change to learned offers is required. Alpha 4 passed all 42 tests and both archive checks.
