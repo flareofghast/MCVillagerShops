@@ -15,8 +15,8 @@ public final class LibrarySettingsScreen extends Screen {
 
 	private static final Setting[] SETTINGS = {
 			new Setting("Lectern radius (blocks)", "Count shelves within 1–64 blocks of the lectern in every direction, including above and below. Walls do not block shelves."),
-			new Setting("Min trades per shelf", "Each regular shelf adds at least this many trades until all eligible books are available. Choose 1–9999. Default 1."),
-			new Setting("Max trades per shelf", "Each regular shelf adds up to this many trades. Choose 1–9999. Default 2. Match the minimum for a fixed amount."),
+			new Setting("Min new enchantments per shelf", "Each regular bookshelf unlocks at least this many new enchantments if enough are available at the librarian’s rank. Choose 1–9999. Default 1."),
+			new Setting("Max new enchantments per shelf", "Each regular bookshelf unlocks up to this many new enchantments. Choose 1–9999. Default 2. Match the minimum for a fixed amount."),
 			new Setting("Min discount per copy", "Each extra identical book in nearby chiseled shelves reduces the price by at least this many emeralds, down to the minimum price. Choose 1–64."),
 			new Setting("Max discount per copy", "Each extra copy saves up to this many emeralds. Choose 1–64. Match the minimum for a fixed discount."),
 			new Setting("Effective extra copies", "Count up to 1–9999 copies beyond the first book. Extra copies never add stock."),

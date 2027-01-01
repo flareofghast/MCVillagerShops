@@ -13,7 +13,7 @@
 
 ## Installation
 
-Install Fabric Loader, then put `villagershops-0.1.0-alpha.1+mc26.4.1.jar` and the Fabric API JAR in the instance’s `mods` folder. Skip the `-sources.jar`.
+Install Fabric Loader, then put `villagershops-0.1.0-alpha.2+mc26.4.1.jar` and the Fabric API JAR in the instance’s `mods` folder. Skip the `-sources.jar`.
 
 - **Single-player** — Install both mods in your Minecraft instance. Enable commands to use the editor.
 - **Multiplayer** — Install both mods on the server for trade rules and on each client that needs trade search, shelf icons or the editor. The server controls ranks and library settings. Operators need the client mod to open `/villagershops`. Players can search trades without operator permissions.
@@ -94,6 +94,8 @@ Each enchanted book purchase gives the librarian XP based on the book's assigned
 Each librarian rolls a stable base price using Minecraft's enchanted-book formula. At enchantment level L, the range is 2 + 3L through 6 + 13L emeralds, independent of villager rank. For curated books with multiple enchantments, the mod adds their rolls. If any enchantment has the `minecraft:double_trade_price` tag, the whole price doubles once. The base price caps at 64 emeralds.
 
 Identical copies lower the emerald price without adding stock. The first copy unlocks the trade. With defaults, the next five each subtract 1–3 emeralds. Removing and replacing books preserves the rolls and used stock. The trading window crosses out the original emerald price and shows the final cost beside it when the two differ. The final price cannot fall below `minimumCost`, even with duplicate books, reputation discounts and Hero of the Village combined. All library settings require positive whole numbers. Set both shelf values to the same number for a fixed amount.
+
+In Library Settings, **Min new enchantments per shelf** and **Max new enchantments per shelf** control how many additional enchanted books each regular bookshelf can unlock.
 
 | Setting in `library` | Default | Allowed |
 | --- | ---: | --- |
